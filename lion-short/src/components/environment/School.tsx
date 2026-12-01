@@ -1,6 +1,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import * as THREE from 'three';
 import {RoundedBox} from '@react-three/drei';
+import {useThree} from '@react-three/fiber';
 import {continueRender, delayRender, useCurrentFrame} from 'remotion';
 import {palette} from '../../lib/theme';
 import {fontFamily, waitUntilDone} from '../../lib/font';
@@ -11,15 +12,20 @@ import {Ball} from '../characters/parts';
 const useSignTexture = (text: string) => {
   const [handle] = useState(() => delayRender('school sign font'));
   const [ready, setReady] = useState(false);
+  const advance = useThree((s) => s.advance);
   useEffect(() => {
     waitUntilDone()
       .then(() => document.fonts.load(`700 150px ${fontFamily}`))
       .catch(() => undefined)
-      .finally(() => {
-        setReady(true);
-        continueRender(handle);
-      });
-  }, [handle]);
+      .finally(() => setReady(true));
+  }, []);
+  // The canvas only redraws when Remotion's frame changes, so draw once more after
+  // the texture exists before letting the frame be captured.
+  useEffect(() => {
+    if (!ready) return;
+    advance(performance.now());
+    continueRender(handle);
+  }, [ready, advance, handle]);
   return useMemo(() => {
     if (!ready) return null;
     const c = document.createElement('canvas');
@@ -132,14 +138,18 @@ export const School: React.FC<SchoolProps> = ({position = [0, 0, -8], doorOpen =
         <cylinderGeometry args={[1, 1, 1, 3]} />
         <meshStandardMaterial color={palette.wallTrim} roughness={0.7} flatShading />
       </mesh>
-      <Clock position={[0, H + 0.62, front + 0.42]} />
+      
 
       {/* windows */}
       <RoundWindow position={[-1.95, 1.9, front + 0.02]} />
       <RoundWindow position={[1.95, 1.9, front + 0.02]} />
 
-      {/* sign */}
-      <group position={[0, 2.85, front + 0.08]}>
+      <group position={[0, 2.8, front + 0.03]} scale={0.85}>
+        <Clock position={[0, 0, 0]} />
+      </group>
+
+      {/* sign: up on the roof gable so the gate arch never covers it */}
+      <group position={[0, H + 0.6, front + 0.45]}>
         <RoundedBox args={[2.7, 0.78, 0.14]} radius={0.06} smoothness={3} castShadow>
           <meshStandardMaterial color={palette.roofDark} roughness={0.6} />
         </RoundedBox>
@@ -201,13 +211,13 @@ export const SchoolGate: React.FC<{z?: number}> = ({z = -3.5}) => {
     <group position={[0, 0, z]}>
       {[-1, 1].map((dir) => (
         <group key={dir} position={[dir * 1.25, 0, 0]}>
-          <RoundedBox args={[0.42, 1.7, 0.42]} radius={0.08} smoothness={3} position={[0, 0.85, 0]} castShadow receiveShadow>
+          <RoundedBox args={[0.42, 1.25, 0.42]} radius={0.08} smoothness={3} position={[0, 0.625, 0]} castShadow receiveShadow>
             <meshStandardMaterial color={palette.wallTrim} roughness={0.6} />
           </RoundedBox>
-          <Ball position={[0, 1.85, 0]} scale={0.2} color={palette.roof} />
+          <Ball position={[0, 1.38, 0]} scale={0.2} color={palette.roof} />
         </group>
       ))}
-      <mesh position={[0, 1.7, 0]} castShadow>
+      <mesh position={[0, 1.25, 0]} scale={[1, 0.62, 1]} castShadow>
         <torusGeometry args={[1.25, 0.08, 12, 40, Math.PI]} />
         <meshStandardMaterial color={palette.roof} roughness={0.5} />
       </mesh>

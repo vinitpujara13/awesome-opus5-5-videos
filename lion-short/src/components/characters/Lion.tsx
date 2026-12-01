@@ -35,12 +35,18 @@ export type LionPose = {
   /** 0..1 raise of the right paw for waving; waveTime drives the wiggle. */
   wave?: number;
   waveTime?: number;
+  /** Which paw waves: 'right' (+x side) or 'left'. */
+  waveSide?: 'right' | 'left';
   /** 0..1 both arms forward / around for a hug. */
   hug?: number;
   expression?: Expression;
   /** Force eyes closed (0..1) on top of the automatic blink. */
   eyesClosed?: number;
   tailWag?: number;
+  /** 0..1 kneel / sit down: hips drop, legs fold forward. */
+  kneel?: number;
+  /** Arm swing multiplier while walking (1 = normal, >1 = happy big swings). */
+  armSwing?: number;
   /** Desync blink / breathing between characters. */
   seed?: number;
   /** Frame used for idle loops; defaults to the sequence frame. */
@@ -145,10 +151,13 @@ export const Lion: React.FC<LionProps> = ({
   earDroop = 0,
   wave = 0,
   waveTime = 0,
+  waveSide = 'right',
   hug = 0,
   expression = 'happy',
   eyesClosed = 0,
   tailWag,
+  kneel = 0,
+  armSwing: armSwingMul = 1,
   seed = 0,
   frame: frameOverride,
 }) => {
@@ -165,7 +174,9 @@ export const Lion: React.FC<LionProps> = ({
   // Walk cycle
   const s = Math.sin(walkPhase);
   const legSwing = s * 0.6 * walkAmount;
-  const armSwing = s * 0.45 * walkAmount;
+  const legFold = -1.35 * kneel;
+  const hipY = HIP_Y - 0.34 * kneel;
+  const armSwing = s * 0.45 * walkAmount * armSwingMul;
   const bob = Math.abs(Math.cos(walkPhase)) * 0.07 * walkAmount;
   const sway = s * 0.06 * walkAmount;
 
@@ -176,12 +187,14 @@ export const Lion: React.FC<LionProps> = ({
   // Arms
   const restZ = 0.2;
   const waveWiggle = Math.sin(waveTime * 0.55) * 0.45 * wave;
+  const wr = waveSide === 'right' ? wave : 0;
+  const wl = waveSide === 'left' ? wave : 0;
   const rightArmRot: Vec3 = [
-    -armSwing - hug * 1.25 - wave * 0.25,
+    -armSwing - hug * 1.25 - wr * 0.25,
     0,
-    restZ + wave * 2.35 + waveWiggle - hug * 0.5,
+    restZ + wr * 1.95 + (wr ? waveWiggle : 0) - hug * 0.5,
   ];
-  const leftArmRot: Vec3 = [armSwing - hug * 1.25, 0, -restZ + hug * 0.5];
+  const leftArmRot: Vec3 = [armSwing - hug * 1.25 - wl * 0.25, 0, -restZ - wl * 1.95 - (wl ? waveWiggle : 0) + hug * 0.5];
 
   const droop = earDroop * 1.15;
   const r = 0.12 * eyeScale * hs;
@@ -192,14 +205,14 @@ export const Lion: React.FC<LionProps> = ({
       <group scale={[k * side, k * squash, k * side]}>
         {/* Legs */}
         {[-1, 1].map((dir) => (
-          <group key={dir} position={[dir * 0.33, HIP_Y, 0]} rotation={[dir * legSwing, 0, 0]}>
+          <group key={dir} position={[dir * 0.33, hipY, 0]} rotation={[dir * legSwing + legFold, 0, 0]}>
             <Capsule position={[0, -0.3, 0]} radius={0.21} length={0.2} color={colors.fur} />
             <Ball position={[0, -0.54, 0.1]} scale={[0.2, 0.1, 0.22]} color={colors.belly} />
           </group>
         ))}
 
         {/* Upper body pivots at the hips */}
-        <group position={[0, HIP_Y + bob, 0]} rotation={[lean, 0, sway]}>
+        <group position={[0, hipY + bob, 0]} rotation={[lean, 0, sway]}>
           {/* Torso + belly */}
           <group position={[0, 0.6, 0]} scale={[breath, 1 / breath, breath]}>
             <Ball scale={[0.72, 0.8, 0.66]} color={colors.fur} />
@@ -346,4 +359,22 @@ export const Lion: React.FC<LionProps> = ({
       </group>
     </group>
   );
+};
+
+/**
+ * World-space point just above the top of a lion's head (mane included).
+ * Used to anchor speech bubbles; mirrors the rig's hip -> neck -> head chain.
+ */
+export const lionHeadTop = (design: LionDesign, pose: LionPose): Vec3 => {
+  const {position = [0, 0, 0], rotationY = 0, lift = 0, squash = 1, shrink = 1, lean = 0, kneel = 0} = pose;
+  const hs = design.headScale;
+  const k = design.size * shrink;
+  const hipY = HIP_Y - 0.34 * kneel;
+  const neckUp = 1.3 + 0.55 * hs; // hip -> head centre
+  const localY = hipY + Math.cos(lean) * neckUp;
+  const localZ = 0.05 + Math.sin(lean) * neckUp;
+  const top = design.mane ? 1.05 : 0.84 * hs; // head centre -> top of mane / ears
+  const y = (localY + top) * k * squash;
+  const z = localZ * k / Math.sqrt(squash);
+  return [position[0] + Math.sin(rotationY) * z, position[1] + lift + y, position[2] + Math.cos(rotationY) * z];
 };

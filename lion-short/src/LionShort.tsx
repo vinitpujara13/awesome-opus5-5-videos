@@ -1,53 +1,48 @@
 import React from 'react';
 import {AbsoluteFill, interpolate, Sequence, useCurrentFrame} from 'remotion';
-import {Scene1Street, Scene2School, Scene3Nuzzle, Scene4Wave, Scene5Hug, type SceneProps} from './components/scenes';
-import {Caption} from './components/overlay/Caption';
-import {EndCard} from './components/overlay/EndCard';
+import {Arrive, Goodbye, Hug, Nuzzle, Walk, Wave, type SceneProps} from './components/scenes';
+import {NarrationCard} from './components/overlay/NarrationCard';
 import {Music} from './components/overlay/Music';
-import {CROSSFADE, SCENE_LEN, TOTAL_FRAMES} from './lib/timing';
+import {BEATS, CLOSING_CARD, OPENING_CARD, TOTAL_FRAMES} from './lib/timing';
 
-const SCENES: React.FC<SceneProps>[] = [Scene1Street, Scene2School, Scene3Nuzzle, Scene4Wave, Scene5Hug];
-
-/** Captions: [start frame, duration, text] - max 5 words each. */
-const CAPTIONS: [number, number, string][] = [
-  [8, 76, 'First day of school!'],
-  [98, 78, 'Uh oh… it’s so big.'],
-  [188, 78, 'You’ve got this, kiddo.'],
-  [278, 78, 'Bye, Papa!'],
-  [366, 34, 'One more hug!'],
+const SCENES: [keyof typeof BEATS, React.FC<SceneProps>][] = [
+  ['walk', Walk],
+  ['arrive', Arrive],
+  ['nuzzle', Nuzzle],
+  ['wave', Wave],
+  ['hug', Hug],
+  ['goodbye', Goodbye],
 ];
 
-const FadeIn: React.FC<{children: React.ReactNode; enabled: boolean}> = ({children, enabled}) => {
+const FadeIn: React.FC<{children: React.ReactNode; frames: number}> = ({children, frames}) => {
   const frame = useCurrentFrame();
-  const opacity = enabled ? interpolate(frame, [0, CROSSFADE], [0, 1], {extrapolateRight: 'clamp'}) : 1;
+  const opacity = frames > 0 ? interpolate(frame, [0, frames], [0, 1], {extrapolateRight: 'clamp'}) : 1;
   return <AbsoluteFill style={{opacity}}>{children}</AbsoluteFill>;
 };
 
+/**
+ * Text system: dialogue lives inside each scene as speech bubbles anchored to the
+ * speaker's projected head; narration is only the opening and closing cards (top third).
+ */
 export const LionShort: React.FC = () => {
   return (
     <AbsoluteFill style={{backgroundColor: '#ffe6cf'}}>
-      {SCENES.map((Scene, i) => {
-        const start = i * SCENE_LEN;
-        const lead = i === 0 ? 0 : CROSSFADE;
-        const from = start - lead;
-        const end = i === SCENES.length - 1 ? TOTAL_FRAMES : start + SCENE_LEN;
+      {SCENES.map(([key, Scene]) => {
+        const {start, len, fade} = BEATS[key];
         return (
-          <Sequence key={i} from={from} durationInFrames={end - from} name={`Scene ${i + 1}`}>
-            <FadeIn enabled={i > 0}>
-              <Scene lead={lead} />
+          <Sequence key={key} from={start - fade} durationInFrames={len + fade} name={`Beat: ${key}`}>
+            <FadeIn frames={fade}>
+              <Scene lead={fade} />
             </FadeIn>
           </Sequence>
         );
       })}
 
-      {CAPTIONS.map(([from, dur, text]) => (
-        <Sequence key={text} from={from} durationInFrames={dur} name={`Caption: ${text}`} layout="none">
-          <Caption text={text} />
-        </Sequence>
-      ))}
-
-      <Sequence from={402} durationInFrames={TOTAL_FRAMES - 402} name="End card">
-        <EndCard text="Dads never really let go ❤️" />
+      <Sequence from={OPENING_CARD.from} durationInFrames={OPENING_CARD.to - OPENING_CARD.from} name="Opening card">
+        <NarrationCard text={"His first day\nof school 🎒"} />
+      </Sequence>
+      <Sequence from={CLOSING_CARD.from} durationInFrames={TOTAL_FRAMES - CLOSING_CARD.from} name="Closing card">
+        <NarrationCard text={"Every dad,\nevery first day ❤️"} fadeOut={false} />
       </Sequence>
 
       <Music />
