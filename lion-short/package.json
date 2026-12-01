@@ -1,0 +1,28 @@
+{
+  "name": "lion-short",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Papa Lion drops his cub at school - 15s vertical Short built with Remotion + React Three Fiber",
+  "scripts": {
+    "studio": "remotion studio",
+    "render": "remotion render LionShort out/lion-short.mp4",
+    "still": "remotion still LionShort"
+  },
+  "dependencies": {
+    "@react-three/drei": "^9.122.0",
+    "@react-three/fiber": "^8.18.0",
+    "@remotion/cli": "^4.0.548",
+    "@remotion/fonts": "^4.0.548",
+    "@remotion/media-utils": "^4.0.548",
+    "@remotion/three": "^4.0.548",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.548",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.32",
+    "@types/three": "^0.170.0",
+    "typescript": "^7.0.2"
+  }
+}
